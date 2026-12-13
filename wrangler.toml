@@ -1,0 +1,8 @@
+name = "bleep-bot"
+main = "src/index.ts"
+compatibility_date = "2024-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bleep-db"
+database_id = "6b9c3b16-cd1f-4475-8670-1bbb31fffba4"
