@@ -1,8 +1,6 @@
 ﻿export interface Env {
   DB: D1Database;
   SECRET_KEY?: string;
-  BOT_TOKEN?: string;
-  CHAT_ID?: string;
   GOOGLE_SCRIPT_URL?: string;
 }
 
@@ -13,7 +11,7 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/" && request.method === "GET") {
-      return new Response("Hybrid Bleep Logger Active", { status: 200 });
+      return new Response("Bleep Logger Active", { status: 200 });
     }
 
     if (url.pathname === "/log") {
@@ -51,24 +49,8 @@ export default {
         "INSERT INTO shortcut_bleeps (role, source, shift_count) VALUES (?, ?, ?)"
       ).bind(role, source, shiftCount).run();
 
-      const backgroundTasks: Promise<unknown>[] = [];
-
-      if (env.BOT_TOKEN && env.CHAT_ID) {
-        backgroundTasks.push(
-          fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              chat_id: env.CHAT_ID,
-              text: `📟 *Bleep Logged* (#${shiftCount} this shift)\n• *Time:* ${timeString}\n• *Role:* ${role}\n• *From:* ${source}`,
-              parse_mode: "Markdown",
-            }),
-          })
-        );
-      }
-
       if (env.GOOGLE_SCRIPT_URL) {
-        backgroundTasks.push(
+        ctx.waitUntil(
           fetch(env.GOOGLE_SCRIPT_URL, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -83,10 +65,6 @@ export default {
             }),
           })
         );
-      }
-
-      if (backgroundTasks.length > 0) {
-        ctx.waitUntil(Promise.allSettled(backgroundTasks));
       }
 
       return new Response(`Logged ${source} (${role}: #${shiftCount} this shift)`, {
