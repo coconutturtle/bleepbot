@@ -1,8 +1,8 @@
 ﻿export interface Env {
   DB: D1Database;
-  BOT_TOKEN: string;
-  CHAT_ID: string;
-  SECRET_KEY: string;
+  SECRET_KEY?: string;
+  BOT_TOKEN?: string;
+  CHAT_ID?: string;
   GOOGLE_SCRIPT_URL?: string;
 }
 
@@ -24,7 +24,6 @@ export default {
 
       const rawRole = url.searchParams.get("role") || "Unspecified Role";
       const role = decodeURIComponent(rawRole).trim().slice(0, 40);
-
       const rawSource = url.searchParams.get("source") || "Unspecified";
       const source = decodeURIComponent(rawSource).trim().slice(0, 40);
 
@@ -35,7 +34,6 @@ export default {
         minute: "2-digit",
         hour12: false,
       }).format(now);
-
       const dateString = new Intl.DateTimeFormat("en-CA", {
         timeZone: TIMEZONE,
         year: "numeric",
@@ -43,19 +41,15 @@ export default {
         day: "2-digit",
       }).format(now);
 
-      const countRow = await env.DB.prepare(
-        "SELECT COUNT(*) AS cnt FROM shortcut_bleeps WHERE LOWER(role) = LOWER(?) AND created_at >= datetime('now', '-20 hours')"
-      )
-        .bind(role)
-        .first<{ cnt: number }>();
+      const lastBleep = await env.DB.prepare(
+        "SELECT shift_count FROM shortcut_bleeps WHERE LOWER(role) = LOWER(?) AND created_at >= datetime('now', '-8 hours') ORDER BY id DESC LIMIT 1"
+      ).bind(role).first<{ shift_count: number }>();
 
-      const shiftCount = (countRow?.cnt ?? 0) + 1;
+      const shiftCount = lastBleep ? lastBleep.shift_count + 1 : 1;
 
       await env.DB.prepare(
         "INSERT INTO shortcut_bleeps (role, source, shift_count) VALUES (?, ?, ?)"
-      )
-        .bind(role, source, shiftCount)
-        .run();
+      ).bind(role, source, shiftCount).run();
 
       const backgroundTasks: Promise<unknown>[] = [];
 
